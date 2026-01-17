@@ -1,4 +1,5 @@
 export { default as accepted } from './accepted'
+export { default as async_unique } from './async_unique'
 export { default as date_after } from './date_after'
 export { default as date_after_or_equal } from './date_after_or_equal'
 export { default as date_after_node } from './date_after_node'
