@@ -12,7 +12,7 @@ import {
   FormKitMiddleware,
   FormKitTextFragment,
 } from '@formkit/core'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 const defaultValidation = {
   ...defaultHints,
@@ -889,5 +889,62 @@ describe('failing message', () => {
     expect(node.store).not.toHaveProperty('validating')
     expect(node.store).not.toHaveProperty('rule_match')
     expect(node.store.failing.value).toBe(false)
+  })
+
+  it('can use async validation rules', async () => {
+    const asyncRule: FormKitValidationRule = async function isUnique(node) {
+      await new Promise((r) => setTimeout(r, 10))
+      return node.value !== 'taken'
+    }
+    asyncRule.ruleName = 'is_unique'
+
+    const node = createNode({
+      props: {
+        validation: [asyncRule],
+        value: 'taken',
+      },
+      plugins: [validationPlugin],
+    })
+
+    expect(node.store).toHaveProperty('validating')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(node.store).not.toHaveProperty('validating')
+    expect(node.store).toHaveProperty('rule_is_unique')
+    expect(node.store.failing.value).toBe(true)
+
+    node.input('available', false)
+    expect(node.store).toHaveProperty('validating')
+    await new Promise((r) => setTimeout(r, 20))
+    expect(node.store).not.toHaveProperty('validating')
+    expect(node.store).not.toHaveProperty('rule_is_unique')
+    expect(node.store.failing.value).toBe(false)
+  })
+
+  it('handles async validation with debounce', async () => {
+    const callCount = { count: 0 }
+    const asyncRule: FormKitValidationRule = async function isUnique(node) {
+      callCount.count++
+      await new Promise((r) => setTimeout(r, 10))
+      return node.value !== 'taken'
+    }
+    asyncRule.ruleName = 'is_unique'
+    asyncRule.debounce = 50
+
+    const node = createNode({
+      props: {
+        validation: [asyncRule],
+        value: 'initial',
+      },
+      plugins: [validationPlugin],
+    })
+
+    node.input('taken', false)
+    node.input('taken2', false)
+    node.input('taken3', false)
+
+    expect(callCount.count).toBe(0)
+    await new Promise((r) => setTimeout(r, 70))
+    expect(callCount.count).toBe(1)
+    expect(node.store).toHaveProperty('rule_is_unique')
   })
 })

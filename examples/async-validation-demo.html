@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormKit 异步验证演示</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      overflow: hidden;
+    }
+    
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 30px;
+      text-align: center;
+    }
+    
+    .header h1 {
+      font-size: 28px;
+      margin-bottom: 10px;
+    }
+    
+    .header p {
+      opacity: 0.9;
+      font-size: 14px;
+    }
+    
+    .form-container {
+      padding: 30px;
+    }
+    
+    .form-group {
+      margin-bottom: 25px;
+    }
+    
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: #333;
+    }
+    
+    input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e1e5e9;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: all 0.3s ease;
+      outline: none;
+    }
+    
+    input:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    input.valid {
+      border-color: #10b981;
+    }
+    
+    input.invalid {
+      border-color: #ef4444;
+    }
+    
+    input.validating {
+      border-color: #f59e0b;
+    }
+    
+    .status-message {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      display: none;
+    }
+    
+    .status-message.show {
+      display: block;
+    }
+    
+    .status-message.info {
+      background: #eff6ff;
+      color: #2563eb;
+    }
+    
+    .status-message.success {
+      background: #ecfdf5;
+      color: #10b981;
+    }
+    
+    .status-message.error {
+      background: #fef2f2;
+      color: #ef4444;
+    }
+    
+    .status-message.warning {
+      background: #fffbeb;
+      color: #d97706;
+    }
+    
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    
+    .submit-btn:hover {
+      transform: translateY(-2px);
+    }
+    
+    .submit-btn:active {
+      transform: translateY(0);
+    }
+    
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+    
+    .demo-info {
+      background: #f8fafc;
+      padding: 20px;
+      border-radius: 8px;
+      margin-top: 20px;
+      border-left: 4px solid #667eea;
+    }
+    
+    .demo-info h3 {
+      margin-bottom: 10px;
+      color: #667eea;
+    }
+    
+    .demo-info ul {
+      list-style: none;
+    }
+    
+    .demo-info li {
+      padding: 5px 0;
+      padding-left: 20px;
+      position: relative;
+    }
+    
+    .demo-info li::before {
+      content: '✓';
+      position: absolute;
+      left: 0;
+      color: #10b981;
+      font-weight: bold;
+    }
+    
+    .tooltip {
+      position: relative;
+      display: inline-block;
+      margin-left: 5px;
+      cursor: help;
+    }
+    
+    .tooltip .tooltiptext {
+      visibility: hidden;
+      width: 200px;
+      background-color: #333;
+      color: #fff;
+      text-align: center;
+      border-radius: 6px;
+      padding: 8px;
+      position: absolute;
+      z-index: 1;
+      bottom: 125%;
+      left: 50%;
+      margin-left: -100px;
+      opacity: 0;
+      transition: opacity 0.3s;
+      font-size: 12px;
+    }
+    
+    .tooltip:hover .tooltiptext {
+      visibility: visible;
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>FormKit 异步验证演示</h1>
+      <p>实时检查用户名和邮箱是否已被注册</p>
+    </div>
+    
+    <div class="form-container">
+      <form id="demoForm">
+        <div class="form-group">
+          <label for="username">
+            用户名
+            <span class="tooltip">ℹ️
+              <span class="tooltiptext">输入 'taken' 模拟已被占用的用户名</span>
+            </span>
+          </label>
+          <input 
+            type="text" 
+            id="username" 
+            name="username" 
+            placeholder="请输入用户名" 
+            required
+          />
+          <div id="usernameStatus" class="status-message"></div>
+        </div>
+        
+        <div class="form-group">
+          <label for="email">
+            邮箱
+            <span class="tooltip">ℹ️
+              <span class="tooltiptext">输入 'taken@example.com' 模拟已被注册的邮箱</span>
+            </span>
+          </label>
+          <input 
+            type="email" 
+            id="email" 
+            name="email" 
+            placeholder="请输入邮箱" 
+            required
+          />
+          <div id="emailStatus" class="status-message"></div>
+        </div>
+        
+        <button type="submit" class="submit-btn" id="submitBtn">提交表单</button>
+      </form>
+      
+      <div class="demo-info">
+        <h3>演示功能说明</h3>
+        <ul>
+          <li>实时异步验证用户名是否唯一</li>
+          <li>实时异步验证邮箱是否已注册</li>
+          <li>支持 500ms 防抖，减少 API 调用</li>
+          <li>显示验证中、验证通过、验证失败状态</li>
+          <li>验证失败时阻止表单提交</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 模拟 API 调用
+    const checkUsername = async (username) => {
+      console.log('Checking username:', username);
+      await new Promise(r => setTimeout(r, 500));
+      return username.toLowerCase() !== 'taken';
+    };
+
+    const checkEmail = async (email) => {
+      console.log('Checking email:', email);
+      await new Promise(r => setTimeout(r, 500));
+      return email.toLowerCase() !== 'taken@example.com';
+    };
+
+    // 防抖函数
+    const debounce = (func, wait) => {
+      let timeout;
+      return function executedFunction(...args) {
+        const later = () => {
+          clearTimeout(timeout);
+          func(...args);
+        };
+        clearTimeout(timeout);
+        timeout = setTimeout(later, wait);
+      };
+    };
+
+    // 表单字段
+    const usernameInput = document.getElementById('username');
+    const emailInput = document.getElementById('email');
+    const usernameStatus = document.getElementById('usernameStatus');
+    const emailStatus = document.getElementById('emailStatus');
+    const submitBtn = document.getElementById('submitBtn');
+    const demoForm = document.getElementById('demoForm');
+
+    // 验证状态
+    const validationState = {
+      username: { valid: true, validating: false },
+      email: { valid: true, validating: false }
+    };
+
+    // 更新验证状态显示
+    const updateValidationDisplay = (field, validating, isValid, message) => {
+      const input = field === 'username' ? usernameInput : emailInput;
+      const status = field === 'username' ? usernameStatus : emailStatus;
+      const state = validationState[field];
+
+      state.validating = validating;
+      state.valid = !validating && isValid;
+
+      // 更新输入框样式
+      input.classList.remove('valid', 'invalid', 'validating');
+      
+      if (validating) {
+        input.classList.add('validating');
+        status.textContent = message || '验证中...';
+        status.className = 'status-message show warning';
+      } else if (isValid === false) {
+        input.classList.add('invalid');
+        status.textContent = message || '验证失败';
+        status.className = 'status-message show error';
+      } else if (input.value.trim()) {
+        input.classList.add('valid');
+        status.textContent = message || '验证通过';
+        status.className = 'status-message show success';
+      } else {
+        status.className = 'status-message';
+      }
+
+      // 更新提交按钮状态
+      updateSubmitButton();
+    };
+
+    // 更新提交按钮状态
+    const updateSubmitButton = () => {
+      const hasErrors = !validationState.username.valid || !validationState.email.valid;
+      const isLoading = validationState.username.validating || validationState.email.validating;
+      const isEmpty = !usernameInput.value.trim() && !emailInput.value.trim();
+      
+      submitBtn.disabled = hasErrors || isLoading;
+      
+      if (isLoading) {
+        submitBtn.textContent = '验证中...';
+      } else if (hasErrors) {
+        submitBtn.textContent = '请修正错误';
+      } else {
+        submitBtn.textContent = '提交表单';
+      }
+    };
+
+    // 用户名验证
+    const validateUsername = debounce(async (username) => {
+      if (!username.trim()) {
+        updateValidationDisplay('username', false, true, '');
+        return;
+      }
+
+      updateValidationDisplay('username', true, true, '正在检查用户名是否可用...');
+      
+      const isValid = await checkUsername(username);
+      
+      if (isValid) {
+        updateValidationDisplay('username', false, true, '✓ 用户名可用');
+      } else {
+        updateValidationDisplay('username', false, false, '✗ 用户名已被占用');
+      }
+    }, 500);
+
+    // 邮箱验证
+    const validateEmail = debounce(async (email) => {
+      if (!email.trim()) {
+        updateValidationDisplay('email', false, true, '');
+        return;
+      }
+
+      updateValidationDisplay('email', true, true, '正在检查邮箱是否已注册...');
+      
+      const isValid = await checkEmail(email);
+      
+      if (isValid) {
+        updateValidationDisplay('email', false, true, '✓ 邮箱可用');
+      } else {
+        updateValidationDisplay('email', false, false, '✗ 邮箱已被注册');
+      }
+    }, 500);
+
+    // 事件监听
+    usernameInput.addEventListener('input', (e) => {
+      validateUsername(e.target.value);
+    });
+
+    emailInput.addEventListener('input', (e) => {
+      validateEmail(e.target.value);
+    });
+
+    // 表单提交
+    demoForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      const hasErrors = !validationState.username.valid || !validationState.email.valid;
+      const isLoading = validationState.username.validating || validationState.email.validating;
+      
+      if (hasErrors || isLoading) {
+        alert('请先完成所有验证');
+        return;
+      }
+
+      alert('🎉 表单提交成功！\n\n用户名: ' + usernameInput.value + '\n邮箱: ' + emailInput.value);
+      
+      // 重置表单
+      demoForm.reset();
+      validationState.username = { valid: true, validating: false };
+      validationState.email = { valid: true, validating: false };
+      usernameInput.classList.remove('valid');
+      emailInput.classList.remove('valid');
+      usernameStatus.className = 'status-message';
+      emailStatus.className = 'status-message';
+      updateSubmitButton();
+    });
+  </script>
+</body>
+</html>
