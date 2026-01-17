@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FormKit 异步验证测试</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        input:focus {
+            outline: none;
+            border-color: #4a90d9;
+        }
+        input.validating {
+            border-color: #f0ad4e;
+        }
+        input.valid {
+            border-color: #5cb85c;
+        }
+        input.invalid {
+            border-color: #d9534f;
+        }
+        .message {
+            margin-top: 5px;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .message.validating {
+            background-color: #fcf8e3;
+            color: #8a6d3b;
+        }
+        .message.error {
+            background-color: #f2dede;
+            color: #a94442;
+        }
+        .message.success {
+            background-color: #dff0d8;
+            color: #3c763d;
+        }
+        button {
+            background-color: #4a90d9;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background-color: #cccccc;
+            cursor: not-allowed;
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+        }
+        .status {
+            margin-bottom: 20px;
+            padding: 10px;
+            background-color: #e7f3ff;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>FormKit 异步验证测试</h1>
+        
+        <div class="status">
+            <strong>表单状态:</strong> {{ formStatus }}
+        </div>
+
+        <div class="form-group">
+            <label for="username">用户名</label>
+            <input
+                id="username"
+                v-model="form.username"
+                :class="{ validating: validating.username, valid: valid.username, invalid: invalid.username }"
+                @input="validateUsername"
+                placeholder="输入用户名（如：test123）"
+            >
+            <div v-if="messages.username" :class="['message', messages.username.type]">
+                {{ messages.username.text }}
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="email">邮箱</label>
+            <input
+                id="email"
+                v-model="form.email"
+                :class="{ validating: validating.email, valid: valid.email, invalid: invalid.email }"
+                @input="validateEmail"
+                placeholder="输入邮箱"
+            >
+            <div v-if="messages.email" :class="['message', messages.email.type]">
+                {{ messages.email.text }}
+            </div>
+        </div>
+
+        <button @click="submitForm" :disabled="!isFormValid">
+            {{ isSubmitting ? '提交中...' : '提交表单' }}
+        </button>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        // 模拟后端 API 检查用户名是否存在
+        function checkUsernameExists(username) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // 模拟用户名已存在的情况
+                    const takenUsernames = ['admin', 'test', 'user123', 'demo'];
+                    resolve(!takenUsernames.includes(username.toLowerCase()));
+                }, 800);
+            });
+        }
+
+        // 模拟后端 API 检查邮箱是否存在
+        function checkEmailExists(email) {
+            return new Promise((resolve) => {
+                setTimeout(() => {
+                    // 模拟邮箱已存在的情况
+                    const takenEmails = ['admin@example.com', 'test@example.com'];
+                    resolve(!takenEmails.includes(email.toLowerCase()));
+                }, 1000);
+            });
+        }
+
+        createApp({
+            data() {
+                return {
+                    form: {
+                        username: '',
+                        email: ''
+                    },
+                    validating: {
+                        username: false,
+                        email: false
+                    },
+                    valid: {
+                        username: false,
+                        email: false
+                    },
+                    invalid: {
+                        username: false,
+                        email: false
+                    },
+                    messages: {
+                        username: null,
+                        email: null
+                    },
+                    isSubmitting: false
+                };
+            },
+            computed: {
+                formStatus() {
+                    const validCount = Object.values(this.valid).filter(Boolean).length;
+                    const invalidCount = Object.values(this.invalid).filter(Boolean).length;
+                    
+                    if (this.isSubmitting) {
+                        return '正在提交...';
+                    }
+                    
+                    if (invalidCount > 0) {
+                        return '表单有错误';
+                    }
+                    
+                    if (validCount === 2) {
+                        return '表单有效，可以提交';
+                    }
+                    
+                    return '请填写表单';
+                },
+                isFormValid() {
+                    return this.valid.username && this.valid.email && !this.isSubmitting;
+                }
+            },
+            methods: {
+                async validateUsername() {
+                    const username = this.form.username.trim();
+                    
+                    if (!username) {
+                        this.validating.username = false;
+                        this.valid.username = false;
+                        this.invalid.username = false;
+                        this.messages.username = null;
+                        return;
+                    }
+                    
+                    this.validating.username = true;
+                    this.messages.username = { type: 'validating', text: '正在检查用户名...' };
+                    
+                    try {
+                        const isAvailable = await checkUsernameExists(username);
+                        
+                        if (isAvailable) {
+                            this.valid.username = true;
+                            this.invalid.username = false;
+                            this.messages.username = { type: 'success', text: '用户名可用' };
+                        } else {
+                            this.valid.username = false;
+                            this.invalid.username = true;
+                            this.messages.username = { type: 'error', text: '用户名已存在' };
+                        }
+                    } catch (error) {
+                        this.valid.username = false;
+                        this.invalid.username = true;
+                        this.messages.username = { type: 'error', text: '检查用户名失败，请稍后重试' };
+                    } finally {
+                        this.validating.username = false;
+                    }
+                },
+                
+                async validateEmail() {
+                    const email = this.form.email.trim();
+                    
+                    if (!email) {
+                        this.validating.email = false;
+                        this.valid.email = false;
+                        this.invalid.email = false;
+                        this.messages.email = null;
+                        return;
+                    }
+                    
+                    // 简单的邮箱格式验证
+                    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                    if (!emailRegex.test(email)) {
+                        this.validating.email = false;
+                        this.valid.email = false;
+                        this.invalid.email = true;
+                        this.messages.email = { type: 'error', text: '请输入有效的邮箱地址' };
+                        return;
+                    }
+                    
+                    this.validating.email = true;
+                    this.messages.email = { type: 'validating', text: '正在检查邮箱...' };
+                    
+                    try {
+                        const isAvailable = await checkEmailExists(email);
+                        
+                        if (isAvailable) {
+                            this.valid.email = true;
+                            this.invalid.email = false;
+                            this.messages.email = { type: 'success', text: '邮箱可用' };
+                        } else {
+                            this.valid.email = false;
+                            this.invalid.email = true;
+                            this.messages.email = { type: 'error', text: '邮箱已被注册' };
+                        }
+                    } catch (error) {
+                        this.valid.email = false;
+                        this.invalid.email = true;
+                        this.messages.email = { type: 'error', text: '检查邮箱失败，请稍后重试' };
+                    } finally {
+                        this.validating.email = false;
+                    }
+                },
+                
+                async submitForm() {
+                    if (!this.isFormValid) return;
+                    
+                    this.isSubmitting = true;
+                    
+                    try {
+                        // 模拟提交表单
+                        await new Promise(resolve => setTimeout(resolve, 1500));
+                        alert('表单提交成功！');
+                        
+                        // 重置表单
+                        this.form = { username: '', email: '' };
+                        this.valid = { username: false, email: false };
+                        this.invalid = { username: false, email: false };
+                        this.messages = { username: null, email: null };
+                    } catch (error) {
+                        alert('表单提交失败，请稍后重试');
+                    } finally {
+                        this.isSubmitting = false;
+                    }
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
