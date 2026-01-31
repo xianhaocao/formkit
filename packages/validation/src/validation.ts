@@ -759,3 +759,182 @@ export function getValidationMessages(
   extract(node).walk(extract)
   return messages
 }
+
+export interface FormKitAsyncValidationContext {
+  node: FormKitNode
+  value: any
+  args: any[]
+  signal: AbortSignal
+}
+
+export interface FormKitAsyncValidationOptions {
+  debounce?: number
+  blocking?: boolean
+  skipEmpty?: boolean
+  force?: boolean
+  name?: string
+}
+
+export type FormKitAsyncValidationFn = (
+  context: FormKitAsyncValidationContext
+) => Promise<boolean>
+
+export function createAsyncRule(
+  asyncFn: FormKitAsyncValidationFn,
+  options: FormKitAsyncValidationOptions = {}
+): FormKitValidationRule {
+  let abortController: AbortController | null = null
+
+  const rule: FormKitValidationRule = function(node, ...args) {
+    if (abortController) {
+      abortController.abort()
+    }
+
+    abortController = new AbortController()
+    const signal = abortController.signal
+
+    const context: FormKitAsyncValidationContext = {
+      node,
+      value: node.value,
+      args,
+      signal,
+    }
+
+    return asyncFn(context).catch((error) => {
+      if (error.name === 'AbortError') {
+        return true
+      }
+      return false
+    })
+  }
+
+  if (options.debounce !== undefined) rule.debounce = options.debounce
+  if (options.blocking !== undefined) rule.blocking = options.blocking
+  if (options.skipEmpty !== undefined) rule.skipEmpty = options.skipEmpty
+  if (options.force !== undefined) rule.force = options.force
+  if (options.name) rule.ruleName = options.name
+
+  return rule
+}
+
+export class FormKitAsyncValidator {
+  private abortController: AbortController | null = null
+  private pendingPromise: Promise<boolean> | null = null
+
+  constructor(
+    private asyncFn: FormKitAsyncValidationFn,
+    private options: FormKitAsyncValidationOptions = {}
+  ) {}
+
+  validate(node: FormKitNode, ...args: any[]): Promise<boolean> {
+    if (this.abortController) {
+      this.abortController.abort()
+    }
+
+    this.abortController = new AbortController()
+    const signal = this.abortController.signal
+
+    const context: FormKitAsyncValidationContext = {
+      node,
+      value: node.value,
+      args,
+      signal,
+    }
+
+    this.pendingPromise = this.asyncFn(context).catch((error) => {
+      if (error.name === 'AbortError') {
+        return true
+      }
+      return false
+    })
+
+    return this.pendingPromise
+  }
+
+  cancel(): void {
+    if (this.abortController) {
+      this.abortController.abort()
+      this.abortController = null
+    }
+  }
+
+  get isPending(): boolean {
+    return this.pendingPromise !== null
+  }
+
+  toRule(): FormKitValidationRule {
+    const self = this
+    const rule: FormKitValidationRule = function(node, ...args) {
+      return self.validate(node, ...args)
+    }
+
+    if (this.options.debounce !== undefined) rule.debounce = this.options.debounce
+    if (this.options.blocking !== undefined) rule.blocking = this.options.blocking
+    if (this.options.skipEmpty !== undefined) rule.skipEmpty = this.options.skipEmpty
+    if (this.options.force !== undefined) rule.force = this.options.force
+    if (this.options.name) rule.ruleName = this.options.name
+
+    return rule
+  }
+}
+
+export function createDebouncedAsyncRule(
+  asyncFn: FormKitAsyncValidationFn,
+  debounceMs: number = 500,
+  options: Omit<FormKitAsyncValidationOptions, 'debounce'> = {}
+): FormKitValidationRule {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null
+  let abortController: AbortController | null = null
+  let resolveLatest: ((value: boolean) => void) | null = null
+
+  const rule: FormKitValidationRule = function(node, ...args) {
+    return new Promise<boolean>((resolve) => {
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+      }
+      if (abortController) {
+        abortController.abort()
+      }
+      if (resolveLatest) {
+        resolveLatest(true)
+      }
+
+      resolveLatest = resolve
+
+      timeoutId = setTimeout(() => {
+        abortController = new AbortController()
+        const signal = abortController.signal
+
+        const context: FormKitAsyncValidationContext = {
+          node,
+          value: node.value,
+          args,
+          signal,
+        }
+
+        asyncFn(context)
+          .then((result) => {
+            if (resolveLatest === resolve) {
+              resolve(result)
+            }
+          })
+          .catch((error) => {
+            if (error.name === 'AbortError') {
+              if (resolveLatest === resolve) {
+                resolve(true)
+              }
+            } else {
+              resolve(false)
+            }
+          })
+      }, debounceMs)
+    })
+  }
+
+  if (options.blocking !== undefined) rule.blocking = options.blocking
+  if (options.skipEmpty !== undefined) rule.skipEmpty = options.skipEmpty
+  if (options.force !== undefined) rule.force = options.force
+  if (options.name) rule.ruleName = options.name
+
+  return rule
+}
