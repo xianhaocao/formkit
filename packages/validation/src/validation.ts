@@ -43,6 +43,14 @@ export interface FormKitValidationHints {
    * The actual name of the validation rule.
    */
   name: string
+  /**
+   * Whether this is an async validation rule that returns a Promise.
+   */
+  async?: boolean
+  /**
+   * AbortController for cancelling pending async validation requests.
+   */
+  abortController?: AbortController
 }
 
 /**
@@ -388,14 +396,66 @@ function runRule(
   node: FormKitObservedNode,
   after: (result: boolean | Promise<boolean>) => void
 ) {
+  // Cancel any pending async validation for this rule
+  if (validation.abortController) {
+    validation.abortController.abort()
+  }
+  
+  // Create a new AbortController for async validation
+  if (validation.async) {
+    validation.abortController = new AbortController()
+  }
+  
   if (validation.debounce) {
     validation.timer = setTimeout(() => {
       node.observe()
-      after(validation.rule(node, ...validation.args))
+      const result = validation.rule(node, ...validation.args)
+      
+      // For async rules, handle cancellation and errors
+      if (result instanceof Promise) {
+        result
+          .then((r) => {
+            // Only process result if not aborted
+            if (!validation.abortController?.signal.aborted) {
+              after(result)
+            }
+          })
+          .catch((error) => {
+            // Handle validation errors (network errors, etc.)
+            if (!validation.abortController?.signal.aborted) {
+              console.error('Async validation error:', error)
+              // For errors, we'll treat as validation failure
+              after(false)
+            }
+          })
+      } else {
+        after(result)
+      }
     }, validation.debounce) as unknown as number
   } else {
     node.observe()
-    after(validation.rule(node, ...validation.args))
+    const result = validation.rule(node, ...validation.args)
+    
+    // For async rules, handle cancellation and errors
+    if (result instanceof Promise) {
+      result
+        .then((r) => {
+          // Only process result if not aborted
+          if (!validation.abortController?.signal.aborted) {
+            after(result)
+          }
+        })
+        .catch((error) => {
+          // Handle validation errors (network errors, etc.)
+          if (!validation.abortController?.signal.aborted) {
+            console.error('Async validation error:', error)
+            // For errors, we'll treat as validation failure
+            after(false)
+          }
+        })
+    } else {
+      after(result)
+    }
   }
 }
 
@@ -579,6 +639,7 @@ export const defaultHints: FormKitValidationHints = {
   force: false,
   skipEmpty: true,
   name: '',
+  async: false,
 }
 
 /**
@@ -716,7 +777,18 @@ function fnHints(
   if (!existingHints.name) {
     existingHints.name = rule.ruleName || rule.name
   }
-  return ['skipEmpty', 'force', 'debounce', 'blocking'].reduce(
+  
+  // Auto-detect async validation rules by checking if the function returns a Promise
+  // This is a heuristic - we check the function's string representation for "Promise" or "async"
+  const isAsync = rule.toString().includes('Promise') || 
+                 rule.toString().includes('async') ||
+                 rule.async === true
+  
+  if (isAsync && existingHints.async !== false) {
+    existingHints.async = true
+  }
+  
+  return ['skipEmpty', 'force', 'debounce', 'blocking', 'async'].reduce(
     (hints: Partial<FormKitValidationHints>, hint: string) => {
       if (has(rule, hint) && !has(hints, hint)) {
         Object.assign(hints, {
