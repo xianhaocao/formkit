@@ -13,6 +13,9 @@ export {
   createValidationPlugin,
   getValidationMessages,
   createMessageName,
+  createAsyncRule,
+  createDebouncedAsyncRule,
+  FormKitAsyncValidator,
   FormKitValidation,
   FormKitValidationIntent,
   FormKitValidationRule,
@@ -21,4 +24,7 @@ export {
   FormKitValidationMessage,
   FormKitValidationHints,
   FormKitValidationI18NArgs,
+  FormKitAsyncValidationContext,
+  FormKitAsyncValidationOptions,
+  FormKitAsyncValidationFn,
 } from './validation'
