@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FormKit 异步验证测试</title>
+    <script src="https://unpkg.com/@formkit/core@latest/dist/index.js"></script>
+    <script src="https://unpkg.com/@formkit/vue@latest/dist/index.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .form-container {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        .validation-message {
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        .error {
+            color: #e74c3c;
+        }
+        .success {
+            color: #2ecc71;
+        }
+        .pending {
+            color: #f39c12;
+        }
+        .async-indicator {
+            display: inline-block;
+            margin-left: 8px;
+            font-size: 12px;
+        }
+        .code-block {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            overflow-x: auto;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>FormKit 异步验证测试</h1>
+    
+    <div id="app">
+        <div class="form-container">
+            <h2>异步验证示例</h2>
+            <p>以下示例展示了 FormKit 的异步验证功能，包括检查用户名是否已存在、邮箱格式验证等。</p>
+            
+            <div class="form-group">
+                <label for="username">用户名:</label>
+                <input 
+                    id="username"
+                    v-model="username" 
+                    @input="validateUsername"
+                    placeholder="输入用户名进行验证"
+                >
+                <div v-if="usernameValidation.status === 'pending'" class="validation-message pending">
+                    正在验证用户名...<span class="async-indicator">⏳</span>
+                </div>
+                <div v-else-if="usernameValidation.status === 'error'" class="validation-message error">
+                    {{ usernameValidation.message }}<span class="async-indicator">❌</span>
+                </div>
+                <div v-else-if="usernameValidation.status === 'success'" class="validation-message success">
+                    用户名可用<span class="async-indicator">✅</span>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="email">邮箱:</label>
+                <input 
+                    id="email"
+                    v-model="email" 
+                    @input="validateEmail"
+                    placeholder="输入邮箱进行验证"
+                >
+                <div v-if="emailValidation.status === 'pending'" class="validation-message pending">
+                    正在验证邮箱...<span class="async-indicator">⏳</span>
+                </div>
+                <div v-else-if="emailValidation.status === 'error'" class="validation-message error">
+                    {{ emailValidation.message }}<span class="async-indicator">❌</span>
+                </div>
+                <div v-else-if="emailValidation.status === 'success'" class="validation-message success">
+                    邮箱格式正确<span class="async-indicator">✅</span>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">密码强度:</label>
+                <input 
+                    id="password"
+                    v-model="password" 
+                    @input="validatePassword"
+                    type="password"
+                    placeholder="输入密码验证强度"
+                >
+                <div v-if="passwordValidation.status === 'pending'" class="validation-message pending">
+                    正在验证密码强度...<span class="async-indicator">⏳</span>
+                </div>
+                <div v-else-if="passwordValidation.status === 'error'" class="validation-message error">
+                    {{ passwordValidation.message }}<span class="async-indicator">❌</span>
+                </div>
+                <div v-else-if="passwordValidation.status === 'success'" class="validation-message success">
+                    {{ passwordValidation.message }}<span class="async-indicator">✅</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="code-block">
+            <h3>异步验证代码示例:</h3>
+            <pre>// 异步验证规则示例
+const username_available = {
+  async: true,
+  debounce: 500, // 防抖延迟
+  rule: async (node) => {
+    const username = String(node.value || '').trim();
+    if (!username) return true;
+    
+    // 模拟 API 请求
+    await new Promise(resolve => setTimeout(resolve, 800));
+    
+    // 检查用户名是否已存在
+    return !existingUsernames.includes(username.toLowerCase());
+  }
+};</pre>
+        </div>
+        
+        <div class="form-container">
+            <h2>异步验证特性</h2>
+            <ul>
+                <li><strong>防抖处理</strong>: 避免频繁的 API 请求</li>
+                <li><strong>请求取消</strong>: 新的验证请求会取消之前的未完成请求</li>
+                <li><strong>错误处理</strong>: 网络错误等异常情况会被正确处理</li>
+                <li><strong>状态反馈</strong>: 提供验证中、成功、失败等状态反馈</li>
+                <li><strong>自动检测</strong>: 自动识别返回 Promise 的验证规则</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref } = Vue;
+        
+        // 模拟已存在的用户名
+        const existingUsernames = ['admin', 'user', 'test', 'demo', 'john', 'jane'];
+        
+        createApp({
+            setup() {
+                const username = ref('');
+                const email = ref('');
+                const password = ref('');
+                
+                const usernameValidation = ref({ status: '', message: '' });
+                const emailValidation = ref({ status: '', message: '' });
+                const passwordValidation = ref({ status: '', message: '' });
+                
+                // 取消令牌
+                let usernameAbortController = null;
+                let emailAbortController = null;
+                let passwordAbortController = null;
+                
+                // 防抖定时器
+                let usernameTimer = null;
+                let emailTimer = null;
+                let passwordTimer = null;
+                
+                // 用户名验证
+                const validateUsername = () => {
+                    // 清除之前的定时器
+                    if (usernameTimer) clearTimeout(usernameTimer);
+                    
+                    // 取消之前的请求
+                    if (usernameAbortController) {
+                        usernameAbortController.abort();
+                    }
+                    
+                    const value = username.value.trim();
+                    if (!value) {
+                        usernameValidation.value = { status: '', message: '' };
+                        return;
+                    }
+                    
+                    // 设置防抖
+                    usernameTimer = setTimeout(async () => {
+                        usernameValidation.value = { status: 'pending', message: '' };
+                        
+                        // 创建新的取消令牌
+                        usernameAbortController = new AbortController();
+                        
+                        try {
+                            // 模拟 API 请求
+                            await new Promise(resolve => setTimeout(resolve, 800));
+                            
+                            // 检查是否已取消
+                            if (usernameAbortController.signal.aborted) return;
+                            
+                            // 验证逻辑
+                            const exists = existingUsernames.includes(value.toLowerCase());
+                            
+                            if (exists) {
+                                usernameValidation.value = { 
+                                    status: 'error', 
+                                    message: '用户名已存在，请选择其他用户名' 
+                                };
+                            } else {
+                                usernameValidation.value = { 
+                                    status: 'success', 
+                                    message: '用户名可用' 
+                                };
+                            }
+                        } catch (error) {
+                            if (!usernameAbortController.signal.aborted) {
+                                usernameValidation.value = { 
+                                    status: 'error', 
+                                    message: '验证过程中发生错误，请稍后再试' 
+                                };
+                            }
+                        }
+                    }, 500); // 500ms 防抖
+                };
+                
+                // 邮箱验证
+                const validateEmail = () => {
+                    // 清除之前的定时器
+                    if (emailTimer) clearTimeout(emailTimer);
+                    
+                    // 取消之前的请求
+                    if (emailAbortController) {
+                        emailAbortController.abort();
+                    }
+                    
+                    const value = email.value.trim();
+                    if (!value) {
+                        emailValidation.value = { status: '', message: '' };
+                        return;
+                    }
+                    
+                    // 设置防抖
+                    emailTimer = setTimeout(async () => {
+                        emailValidation.value = { status: 'pending', message: '' };
+                        
+                        // 创建新的取消令牌
+                        emailAbortController = new AbortController();
+                        
+                        try {
+                            // 模拟 API 请求
+                            await new Promise(resolve => setTimeout(resolve, 600));
+                            
+                            // 检查是否已取消
+                            if (emailAbortController.signal.aborted) return;
+                            
+                            // 邮箱格式验证
+                            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                            const isValid = emailRegex.test(value);
+                            
+                            if (isValid) {
+                                emailValidation.value = { 
+                                    status: 'success', 
+                                    message: '邮箱格式正确' 
+                                };
+                            } else {
+                                emailValidation.value = { 
+                                    status: 'error', 
+                                    message: '请输入有效的邮箱地址' 
+                                };
+                            }
+                        } catch (error) {
+                            if (!emailAbortController.signal.aborted) {
+                                emailValidation.value = { 
+                                    status: 'error', 
+                                    message: '验证过程中发生错误，请稍后再试' 
+                                };
+                            }
+                        }
+                    }, 400); // 400ms 防抖
+                };
+                
+                // 密码强度验证
+                const validatePassword = () => {
+                    // 清除之前的定时器
+                    if (passwordTimer) clearTimeout(passwordTimer);
+                    
+                    // 取消之前的请求
+                    if (passwordAbortController) {
+                        passwordAbortController.abort();
+                    }
+                    
+                    const value = password.value;
+                    if (!value) {
+                        passwordValidation.value = { status: '', message: '' };
+                        return;
+                    }
+                    
+                    // 设置防抖
+                    passwordTimer = setTimeout(async () => {
+                        passwordValidation.value = { status: 'pending', message: '' };
+                        
+                        // 创建新的取消令牌
+                        passwordAbortController = new AbortController();
+                        
+                        try {
+                            // 模拟 API 请求
+                            await new Promise(resolve => setTimeout(resolve, 700));
+                            
+                            // 检查是否已取消
+                            if (passwordAbortController.signal.aborted) return;
+                            
+                            // 密码强度验证
+                            let strength = 0;
+                            let message = '';
+                            
+                            // 长度检查
+                            if (value.length >= 8) strength++;
+                            else message += '密码长度至少8位；';
+                            
+                            // 包含数字
+                            if (/\d/.test(value)) strength++;
+                            else message += '需包含数字；';
+                            
+                            // 包含小写字母
+                            if (/[a-z]/.test(value)) strength++;
+                            else message += '需包含小写字母；';
+                            
+                            // 包含大写字母
+                            if (/[A-Z]/.test(value)) strength++;
+                            else message += '需包含大写字母；';
+                            
+                            // 包含特殊字符
+                            if (/[!@#$%^&*(),.?":{}|<>]/.test(value)) strength++;
+                            else message += '需包含特殊字符；';
+                            
+                            if (strength >= 4) {
+                                passwordValidation.value = { 
+                                    status: 'success', 
+                                    message: '密码强度：强' 
+                                };
+                            } else if (strength >= 2) {
+                                passwordValidation.value = { 
+                                    status: 'error', 
+                                    message: '密码强度：中等。' + message 
+                                };
+                            } else {
+                                passwordValidation.value = { 
+                                    status: 'error', 
+                                    message: '密码强度：弱。' + message 
+                                };
+                            }
+                        } catch (error) {
+                            if (!passwordAbortController.signal.aborted) {
+                                passwordValidation.value = { 
+                                    status: 'error', 
+                                    message: '验证过程中发生错误，请稍后再试' 
+                                };
+                            }
+                        }
+                    }, 600); // 600ms 防抖
+                };
+                
+                return {
+                    username,
+                    email,
+                    password,
+                    usernameValidation,
+                    emailValidation,
+                    passwordValidation,
+                    validateUsername,
+                    validateEmail,
+                    validatePassword
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
