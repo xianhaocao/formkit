@@ -25,6 +25,8 @@ import AutoHeightTextarea from './vue/examples/AutoHeightTextarea.vue'
 import SyncedLists from './vue/examples/SyncedLists.vue'
 import TestAsyncFormSubmit from './vue/examples/TestAsyncFormSubmit.vue'
 import AccessibilityTest from './vue/examples/AccessibilityTest.vue'
+import AsyncValidation from './vue/examples/AsyncValidation.vue'
+import AsyncValidationWithDebounce from './vue/examples/AsyncValidationWithDebounce.vue'
 import Zod from './vue/examples/Zod.vue'
 import CustomRoot from './vue/examples/custom-elements/CustomRoot'
 import CustomElements from './vue/examples/CustomElements.vue'
@@ -186,6 +188,14 @@ const router = createRouter({
     {
       path: '/accessibility-test',
       component: AccessibilityTest,
+    },
+    {
+      path: '/async-validation',
+      component: AsyncValidation,
+    },
+    {
+      path: '/async-validation-debounce',
+      component: AsyncValidationWithDebounce,
     },
   ],
 })
