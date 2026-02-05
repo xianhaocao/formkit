@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FormKit 异步验证测试</title>
+  <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+  <script src="https://unpkg.com/@formkit/core@1.7.2/dist/formkit.core.js"></script>
+  <script src="https://unpkg.com/@formkit/vue@1.7.2/dist/formkit.vue.js"></script>
+  <script src="https://unpkg.com/@formkit/themes@1.7.2/dist/genesis/theme.js"></script>
+  <script src="https://unpkg.com/@formkit/validation@1.7.2/dist/formkit.validation.js"></script>
+  <script src="https://unpkg.com/@formkit/i18n@1.7.2/dist/formkit.i18n.js"></script>
+  <script src="https://unpkg.com/@formkit/dev@1.7.2/dist/formkit.dev.js"></script>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      max-width: 600px;
+      margin: 50px auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .description {
+      color: #666;
+      margin-bottom: 30px;
+      line-height: 1.6;
+    }
+    .test-section {
+      margin-bottom: 40px;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 8px;
+    }
+    .test-section h2 {
+      margin-top: 0;
+      color: #444;
+      font-size: 18px;
+    }
+    .info-box {
+      margin-top: 20px;
+      padding: 15px;
+      background: #e3f2fd;
+      border-radius: 8px;
+      border-left: 4px solid #2196f3;
+    }
+    .info-box h3 {
+      margin-top: 0;
+      font-size: 14px;
+      color: #1976d2;
+    }
+    .info-box ul {
+      margin: 10px 0 0 0;
+      padding-left: 20px;
+    }
+    .info-box li {
+      color: #555;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+    .status-panel {
+      margin-top: 20px;
+      padding: 15px;
+      background: #fff3e0;
+      border-radius: 8px;
+      border-left: 4px solid #ff9800;
+    }
+    .status-item {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid #ffe0b2;
+    }
+    .status-item:last-child {
+      border-bottom: none;
+    }
+    .status-item .label {
+      font-weight: 500;
+      color: #555;
+    }
+    .status-item .value {
+      color: #333;
+    }
+    .status-item .value.active {
+      color: #4caf50;
+      font-weight: bold;
+    }
+    .success-message {
+      padding: 15px;
+      background: #e8f5e9;
+      border-radius: 8px;
+      color: #2e7d32;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <h1>🚀 FormKit 异步验证测试</h1>
+      <p class="description">
+        此页面演示了 FormKit 的异步验证功能，包括检查用户名是否已存在、邮箱是否已注册等场景。
+        支持防抖功能，避免频繁发送请求。
+      </p>
+
+      <!-- 基础异步验证 -->
+      <div class="test-section">
+        <h2>基础异步验证</h2>
+        <form-kit
+          type="form"
+          :value="formData1"
+          @submit="handleSubmit1"
+        >
+          <form-kit
+            type="text"
+            name="username"
+            label="用户名"
+            placeholder="请输入用户名"
+            help="尝试输入 'admin', 'user', 'test' 等已存在的用户名"
+            validation="required|length:3,20|username_exists"
+            :validation-rules="{ username_exists: checkUsernameExists }"
+            :validation-messages="{
+              username_exists: '❌ 该用户名已被占用，请选择其他用户名'
+            }"
+          />
+          <form-kit
+            type="submit"
+            label="提交"
+          />
+        </form-kit>
+
+        <div class="info-box">
+          <h3>已存在的用户名（用于测试）:</h3>
+          <ul>
+            <li v-for="user in existingUsers" :key="user">{{ user }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 带防抖的异步验证 -->
+      <div class="test-section">
+        <h2>带防抖的异步验证 (500ms)</h2>
+        <form-kit
+          type="form"
+          :value="formData2"
+          @submit="handleSubmit2"
+        >
+          <form-kit
+            type="email"
+            name="email"
+            label="邮箱"
+            placeholder="请输入邮箱"
+            help="输入后等待 500ms 才会触发验证"
+            validation="required|email|(500)email_exists"
+            :validation-rules="{ email_exists: checkEmailExists }"
+            :validation-messages="{
+              email_exists: '❌ 该邮箱已被注册'
+            }"
+          />
+          <form-kit
+            type="submit"
+            label="提交"
+          />
+        </form-kit>
+
+        <div class="status-panel">
+          <h3>验证状态监控</h3>
+          <div class="status-item">
+            <span class="label">验证进行中:</span>
+            <span class="value" :class="{ active: isValidating }">
+              {{ isValidating ? '✅ 是' : '⏸️ 否' }}
+            </span>
+          </div>
+          <div class="status-item">
+            <span class="label">验证请求次数:</span>
+            <span class="value">{{ validationRequestCount }}</span>
+          </div>
+          <div class="status-item">
+            <span class="label">最后验证时间:</span>
+            <span class="value">{{ lastValidationTime || '无' }}</span>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <h3>已注册的邮箱（用于测试）:</h3>
+          <ul>
+            <li v-for="email in existingEmails" :key="email">{{ email }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 优惠券验证 -->
+      <div class="test-section">
+        <h2>优惠券码验证 (800ms 防抖)</h2>
+        <form-kit
+          type="form"
+          :value="formData3"
+          @submit="handleSubmit3"
+        >
+          <form-kit
+            type="text"
+            name="coupon"
+            label="优惠券码"
+            placeholder="输入优惠券码"
+            help="实时验证优惠券有效性（800ms防抖）"
+            validation="|(800)validate_coupon"
+            :validation-rules="{ validate_coupon: validateCoupon }"
+            :validation-messages="{
+              validate_coupon: '❌ 无效的优惠券码'
+            }"
+          />
+          <form-kit
+            type="submit"
+            label="使用优惠券"
+          />
+        </form-kit>
+
+        <div class="info-box">
+          <h3>有效的优惠券码:</h3>
+          <ul>
+            <li v-for="coupon in validCoupons" :key="coupon">{{ coupon }}</li>
+          </ul>
+        </div>
+      </div>
+
+      <div v-if="submitSuccess" class="success-message">
+        ✅ {{ submitMessage }}
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref } = Vue;
+    const { plugin, defaultConfig } = FormKitVue;
+    const { createValidationPlugin } = FormKitValidation;
+
+    createApp({
+      setup() {
+        // 模拟数据
+        const existingUsers = ['admin', 'user', 'test', 'root', 'guest', 'demo'];
+        const existingEmails = ['admin@example.com', 'user@example.com', 'test@test.com'];
+        const validCoupons = ['SAVE20', 'WELCOME50', 'SUMMER30', 'DISCOUNT10'];
+
+        const formData1 = ref({ username: '' });
+        const formData2 = ref({ email: '' });
+        const formData3 = ref({ coupon: '' });
+
+        const isValidating = ref(false);
+        const validationRequestCount = ref(0);
+        const lastValidationTime = ref('');
+        const submitSuccess = ref(false);
+        const submitMessage = ref('');
+
+        // 模拟网络延迟
+        function simulateNetworkDelay(ms) {
+          return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 异步验证用户名
+        async function checkUsernameExists(node) {
+          const username = String(node.value || '').toLowerCase().trim();
+          if (!username) return true;
+
+          console.log(`[验证] 检查用户名: ${username}`);
+          await simulateNetworkDelay(600);
+
+          const exists = existingUsers.includes(username);
+          console.log(`[验证结果] 用户名 "${username}" ${exists ? '已存在' : '可用'}`);
+
+          return !exists;
+        }
+
+        // 异步验证邮箱
+        async function checkEmailExists(node) {
+          const email = String(node.value || '').toLowerCase().trim();
+          if (!email) return true;
+
+          isValidating.value = true;
+          console.log(`[验证] 检查邮箱: ${email}`);
+
+          await simulateNetworkDelay(500);
+
+          validationRequestCount.value++;
+          lastValidationTime.value = new Date().toLocaleTimeString();
+          isValidating.value = false;
+
+          const exists = existingEmails.includes(email);
+          console.log(`[验证结果] 邮箱 "${email}" ${exists ? '已注册' : '可用'}`);
+
+          return !exists;
+        }
+
+        // 验证优惠券
+        async function validateCoupon(node) {
+          const coupon = String(node.value || '').toUpperCase().trim();
+          if (!coupon) return true;
+
+          isValidating.value = true;
+          console.log(`[验证] 检查优惠券: ${coupon}`);
+
+          await simulateNetworkDelay(400);
+
+          validationRequestCount.value++;
+          lastValidationTime.value = new Date().toLocaleTimeString();
+          isValidating.value = false;
+
+          const valid = validCoupons.includes(coupon);
+          console.log(`[验证结果] 优惠券 "${coupon}" ${valid ? '有效' : '无效'}`);
+
+          return valid;
+        }
+
+        function handleSubmit1(data) {
+          submitSuccess.value = true;
+          submitMessage.value = `用户名 "${data.username}" 注册成功！`;
+          setTimeout(() => submitSuccess.value = false, 3000);
+        }
+
+        function handleSubmit2(data) {
+          submitSuccess.value = true;
+          submitMessage.value = `邮箱 "${data.email}" 验证通过！`;
+          setTimeout(() => submitSuccess.value = false, 3000);
+        }
+
+        function handleSubmit3(data) {
+          submitSuccess.value = true;
+          submitMessage.value = `优惠券 "${data.coupon}" 使用成功！`;
+          setTimeout(() => submitSuccess.value = false, 3000);
+        }
+
+        return {
+          existingUsers,
+          existingEmails,
+          validCoupons,
+          formData1,
+          formData2,
+          formData3,
+          isValidating,
+          validationRequestCount,
+          lastValidationTime,
+          submitSuccess,
+          submitMessage,
+          checkUsernameExists,
+          checkEmailExists,
+          validateCoupon,
+          handleSubmit1,
+          handleSubmit2,
+          handleSubmit3,
+        };
+      }
+    })
+    .use(plugin, defaultConfig({
+      theme: 'genesis'
+    }))
+    .mount('#app');
+  </script>
+</body>
+</html>
